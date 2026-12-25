@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -91,9 +92,43 @@ func TestRemoteOverlayAndIdentity(t *testing.T) {
 		t.Fatalf("remote field did not reappear: %v", r)
 	}
 	server.Close()
-	for _, args := range [][]string{{"ls", "--json"}, {"view", "pku:user", "--json"}, {"view", "ags_ffffffffffffffff", "--json"}} {
+	// Merged read-only listings warn on stderr and skip unreachable remotes,
+	// keeping stdout valid and returning exit code 0.
+	out, warn := local.ok("", "ls", "--json")
+	if !strings.Contains(warn, "warning: 00_first:") || !strings.Contains(warn, "(skipped)") {
+		t.Fatalf("merged ls missing skip warning: %q", warn)
+	}
+	var partialRows []map[string]any
+	if err := json.Unmarshal([]byte(out), &partialRows); err != nil {
+		t.Fatalf("merged ls emitted invalid JSON %q: %v", out, err)
+	}
+	if len(partialRows) != 3 || partialRows[0]["name"] != "independent" {
+		t.Fatalf("merged ls after outage: %v", partialRows)
+	}
+	credOut, credWarn := local.ok("", "credential", "ls", "--json")
+	if !strings.Contains(credWarn, "warning: 00_first:") || !strings.Contains(credOut, `"name":"pku"`) {
+		t.Fatalf("merged credential ls after outage: out=%q warn=%q", credOut, credWarn)
+	}
+	viewOut, viewWarn := local.ok("", "credential", "view", "pku", "--json")
+	if !strings.Contains(viewWarn, "warning: 00_first:") || !strings.Contains(viewOut, `"second-user"`) {
+		t.Fatalf("merged credential view after outage: out=%q warn=%q", viewOut, viewWarn)
+	}
+	// Missing credential when a remote was skipped reports incomplete lookup.
+	if code, out, errText := local.call("", "credential", "view", "missing", "--json"); code != 1 || out != "" || !strings.Contains(errText, "incomplete credential lookup") {
+		t.Fatalf("incomplete credential view: code=%d out=%q err=%q", code, out, errText)
+	}
+	// Explicit --source, name-based lookups blocked by higher-priority outage,
+	// unknown IDs, and credential writes remain strictly fail-closed.
+	for _, args := range [][]string{
+		{"ls", "--source", "00_first", "--json"},
+		{"credential", "ls", "--source", "00_first", "--json"},
+		{"credential", "view", "pku", "--source", "00_first", "--json"},
+		{"credential", "delete", "pku"},
+		{"view", "pku:user", "--json"},
+		{"view", "ags_ffffffffffffffff", "--json"},
+	} {
 		if code, out, _ := local.call("", args...); code == 0 || out != "" {
-			t.Fatalf("incomplete lookup succeeded: %v: %d %q", args, code, out)
+			t.Fatalf("strict operation succeeded during outage: %v: %d %q", args, code, out)
 		}
 	}
 	if out, _ := local.ok("", "get", secondID); out != "independent-value\n" {

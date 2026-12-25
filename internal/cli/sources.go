@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -108,13 +109,26 @@ func clearRecords(records []store.Record) {
 	}
 }
 
-func (s *sources) list(ctx context.Context) ([]store.Record, error) {
+func (s *sources) listStrict(ctx context.Context) ([]store.Record, error) {
+	records, _, err := s.listSources(ctx, nil)
+	return records, err
+}
+
+func (s *sources) listBestEffort(ctx context.Context, warnOut io.Writer) ([]store.Record, []error, error) {
+	if s.selected != "" {
+		records, err := s.listStrict(ctx)
+		return records, nil, err
+	}
+	return s.listSources(ctx, warnOut)
+}
+
+func (s *sources) listSources(ctx context.Context, warnOut io.Writer) ([]store.Record, []error, error) {
 	var local []store.Record
 	if s.selected == "" || s.selected == "local" {
 		var err error
 		local, err = s.local.List(false)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	out := []store.Record{}
@@ -130,6 +144,7 @@ func (s *sources) list(ctx context.Context) ([]store.Record, error) {
 		}
 	}
 	merge(local, "local")
+	var skipped []error
 	for _, m := range s.mounts {
 		c, err := s.client(m.Name)
 		var records []store.Record
@@ -137,8 +152,14 @@ func (s *sources) list(ctx context.Context) ([]store.Record, error) {
 			records, err = c.List(ctx)
 		}
 		if err != nil {
-			clearRecords(out)
-			return nil, fmt.Errorf("%s: %w", m.Name, err)
+			mountErr := fmt.Errorf("%s: %w", m.Name, err)
+			if warnOut == nil {
+				clearRecords(out)
+				return nil, nil, mountErr
+			}
+			skipped = append(skipped, mountErr)
+			_, _ = fmt.Fprintf(warnOut, "agsecret: warning: %s (skipped)\n", safeText(mountErr.Error()))
+			continue
 		}
 		merge(records, m.Name)
 	}
@@ -153,7 +174,7 @@ func (s *sources) list(ctx context.Context) ([]store.Record, error) {
 		}
 		return cmp.Or(cmp.Compare(ag, bg), cmp.Compare(a.Name, b.Name))
 	})
-	return out, nil
+	return out, skipped, nil
 }
 
 // use returns actual values, including current TOTP codes. Each source commits

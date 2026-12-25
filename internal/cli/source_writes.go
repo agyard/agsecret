@@ -118,7 +118,7 @@ func (s *sources) delete(ctx context.Context, ref string) (store.Record, error) 
 }
 
 func (s *sources) credentialTarget(ctx context.Context, name string) (string, []string, error) {
-	records, err := s.list(ctx)
+	records, err := s.listStrict(ctx)
 	if err != nil {
 		return "", nil, err
 	}

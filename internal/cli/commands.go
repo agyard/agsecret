@@ -379,7 +379,7 @@ func newList(o *options) *cobra.Command {
 		Args:       cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return o.withSources(func(s *sources) error {
-				records, err := s.list(cmd.Context())
+				records, _, err := s.listBestEffort(cmd.Context(), cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}

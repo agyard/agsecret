@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -75,7 +76,7 @@ while it has fields. Add fields with put and move them with rename.`,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return o.withSources(func(s *sources) error {
-				records, err := s.list(cmd.Context())
+				records, _, err := s.listBestEffort(cmd.Context(), cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}
@@ -113,7 +114,7 @@ while it has fields. Add fields with put and move them with rename.`,
 		Args:  credentialArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return o.withSources(func(s *sources) error {
-				records, err := s.list(cmd.Context())
+				records, skipped, err := s.listBestEffort(cmd.Context(), cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}
@@ -125,6 +126,9 @@ while it has fields. Add fields with put and move them with rename.`,
 					}
 				}
 				if len(fields) == 0 {
+					if len(skipped) > 0 {
+						return fmt.Errorf("incomplete credential lookup: %w", errors.Join(skipped...))
+					}
 					return fmt.Errorf("credential %s %w", args[0], store.ErrNotFound)
 				}
 				if o.json {

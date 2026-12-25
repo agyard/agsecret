@@ -231,7 +231,10 @@ Metadata carries a source, which pins subsequent use to that source and ID.
 Direct ID requests can find records hidden by a same-name field. Name lookups
 stop at an unavailable higher-priority source; ID lookups may continue for an
 exact match. An unresolved ID with unavailable sources produces an incomplete
-lookup error. Full listings require every source to respond.
+lookup error. Merged read-only listings (`ls`, `credential ls` and
+`credential view` without `--source`) warn on standard error and skip
+unreachable remotes, while explicit `--source` listings and credential writes
+require every queried source to respond.
 
 For existing fields, put/rename/delete use the same resolution and pin their
 write to the resulting source. New names default to local. `--source local` or
