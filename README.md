@@ -6,9 +6,23 @@
 
 AG-Secret manages passwords, TOTP seeds and visible plain fields for AI agents. Use an encrypted local vault, mount remote vaults, or serve selected fields through API keys. Agents refer to fields by ID; `agsecret exec` fills in their values and filters sensitive output.
 
-## Installation
+## Install & Update
 
-Download an archive for Linux, macOS or Windows from [GitHub releases](https://github.com/agyard/agsecret/releases), or build it with Go 1.26 or later (no C compiler needed):
+Linux / macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/agyard/agsecret/main/scripts/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/agyard/agsecret/main/scripts/install.ps1 | iex
+```
+
+Once installed, you can also run `agsecret update` to upgrade in place (supports `--check`, `--version`, `--force` and `--json`; restart `agsecret serve` afterward if running as a service).
+
+You can also download an archive from [GitHub releases](https://github.com/agyard/agsecret/releases), or build from source with Go 1.26 or later (no C compiler needed):
 
 ```sh
 CGO_ENABLED=0 go install github.com/agyard/agsecret/cmd/agsecret@latest
@@ -136,7 +150,7 @@ Rules are shell-style patterns matched against complete field names, case-sensit
 
 Local fields take precedence, followed by remote names in lexical order, such as `00_work`, then `10_home`. Matching full field names override one another individually, so a credential can combine sources. Results identify their `source` in JSON and show a source column when remote fields are present. IDs continue to address their original records, even when a local field covers their names.
 
-Changes to existing fields (`put`, `rename`, `delete`) and `report ID` go to the owning source. `put` of a new name defaults to the local vault. Select a target with `--source local` or `--source REMOTE`; this also works with `ls`, `view`, `get`, `exec`, `send`, `report` and credential commands. Explicit selection contacts only that source. Use `--source local` to create a local field that covers a remote name. Removing a local field reveals any remote field with the same name. Unavailable higher-priority sources block name resolution; local matches work independently. A merged `ls` requires all sources to respond. Permission failures and connection errors never fall back to writing another vault.
+Changes to existing fields (`put`, `rename`, `delete`) and `report ID` go to the owning source. `put` of a new name defaults to the local vault. Select a target with `--source local` or `--source REMOTE`; this also works with `ls`, `view`, `get`, `exec`, `send`, `report` and credential commands. Explicit selection contacts only that source. Use `--source local` to create a local field that covers a remote name. Removing a local field reveals any remote field with the same name. Unavailable higher-priority sources block name resolution; local matches work independently. Merged read-only listings (`ls`, `credential ls` and `credential view` without `--source`) warn on standard error and skip unreachable remotes, returning exit code `0` with records from healthy sources (explicit `--source` still fails, and `credential view` fails if no matching fields were found while a remote was skipped). Permission failures and connection errors never fall back to writing another vault.
 
 ### Client write permissions
 
@@ -219,6 +233,7 @@ agsecret send tmux:%3 example:username --no-enter
 | `remote add NAME URL` | Mount a remote vault using an API key |
 | `remote ls` / `remote delete NAME` | Inspect or remove mounts |
 | `remote info NAME` | Query the server for this client's effective rules and write permissions |
+| `update` | Check for or install an `agsecret` release in place from GitHub Releases |
 
 ## Configuration
 

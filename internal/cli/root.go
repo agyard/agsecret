@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/agyard/agsecret/internal/keyring"
+	"github.com/agyard/agsecret/internal/selfupdate"
 	"github.com/agyard/agsecret/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -27,6 +29,7 @@ type options struct {
 	defaultPass   bool // passFile was not chosen by the user
 	keyringMode   string
 	keyring       keyring.Backend
+	selfUpdate    func(context.Context, selfupdate.Options) (selfupdate.Result, error)
 	unlockSource  string
 	keyringCached bool
 	json          bool
@@ -232,7 +235,7 @@ func newRoot(o *options) *cobra.Command {
 					top = top.Parent()
 				}
 				switch top.Name() {
-				case "init", "serve", "key", "remote":
+				case "init", "serve", "key", "remote", "update":
 					return errors.New("--source applies only to field and credential commands; server and mount administration is local")
 				}
 			}
@@ -257,7 +260,7 @@ func newRoot(o *options) *cobra.Command {
 		target.InitDefaultVersionFlag()
 		return target.Help()
 	}})
-	r.AddCommand(newInit(o), newPut(o), newList(o), newView(o), newGet(o), newExec(o), newSend(o), newReport(o), newDelete(o), newRename(o), newCredential(o), newServe(o), newKey(o), newRemote(o))
+	r.AddCommand(newInit(o), newPut(o), newList(o), newView(o), newGet(o), newExec(o), newSend(o), newReport(o), newDelete(o), newRename(o), newCredential(o), newServe(o), newKey(o), newRemote(o), newUpdate(o))
 	var markStarted func(*cobra.Command)
 	markStarted = func(c *cobra.Command) {
 		// Cobra validates flag groups after the pre-run hooks, so only the
